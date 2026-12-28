@@ -1,6 +1,6 @@
 /* قليل سيعود كثير - offline shell */
-var CACHE = 'qalil-v1';
-var SHELL = ['./', './index.html', './manifest.json', './icon-512.jpg'];
+var CACHE = 'qalil-v2';
+var SHELL = ['./', './index.html', './manifest.json', './icon-v2-192.png', './icon-v2-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
