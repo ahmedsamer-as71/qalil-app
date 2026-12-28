@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#0f5b4a">
 <meta name="description" content="قليل سيعود كثير - إنتاج DTF بالمتر ومديونية ودفعات ومصروف وخزنة">
 <meta name="apple-mobile-web-app-title" content="قليل سيعود كثير">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest-v3.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-v2-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-v2-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-v3-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-v3-180.png">
 <title>قليل سيعود كثير</title>
 <style>
 :root{
@@ -187,9 +187,9 @@ nav#tabs button.on i{transform:translateY(-1px)}
 <script>
 /* ================= أساسيات ================= */
 var APP_ID = 'qalil';
-var VER = 2;
+var VER = 3;
 var KEY = 'qalil_v1';
-var LOGO_DEFAULT = 'icon-v2-512.png';
+var LOGO_DEFAULT = 'icon-v3-512.png';
 var state = null, storeOk = true;
 
 function $(id){ return document.getElementById(id); }
@@ -217,9 +217,10 @@ function load(){
   state = d && d.meta ? d : freshState();
   if (!state.settings) state.settings = {};
   if (!state.meta) state.meta = {};
-  if (!state.meta.logoV2) {
-    if (String(state.settings.logo || '').indexOf('data:image/jpeg') === 0) state.settings.logo = LOGO_DEFAULT;
-    state.meta.logoV2 = 1;
+  if (!state.meta.logoV3) {
+    var lg = String(state.settings.logo || '');
+    if (!lg || lg.indexOf('data:image/jpeg') === 0 || lg.indexOf('icon-') === 0) state.settings.logo = LOGO_DEFAULT;
+    state.meta.logoV3 = 1;
   }
   if (!state.settings.logo) state.settings.logo = LOGO_DEFAULT;
   if (num(state.settings.rate) <= 0) state.settings.rate = 5;
