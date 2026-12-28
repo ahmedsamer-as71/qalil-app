@@ -1,6 +1,6 @@
 /* قليل سيعود كثير - offline shell */
-var CACHE = 'qalil-v2';
-var SHELL = ['./', './index.html', './manifest.json', './icon-v2-192.png', './icon-v2-512.png'];
+var CACHE = 'qalil-v3';
+var SHELL = ['./', './index.html', './manifest-v3.json', './icon-v3-192.png', './icon-v3-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
@@ -14,13 +14,15 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  if (req.mode === 'navigate') {
+  /* الصفحة والمانيفست والأيقونات: من الشبكة الأول دايمًا عشان أي تحديث يظهر فورًا */
+  var fresh = req.mode === 'navigate' || /manifest.*\.json$/.test(url.pathname) || /\/icon-v\d[^/]*\.(png|jpg)$/.test(url.pathname);
+  if (fresh) {
     e.respondWith(fetch(req, { cache: 'reload' }).then(function (res) {
       var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+      caches.open(CACHE).then(function (c) { c.put(req, copy); });
       return res;
     }).catch(function () {
-      return caches.match('./index.html').then(function (hit) { return hit || caches.match('./'); });
+      return caches.match(req).then(function (hit) { return hit || caches.match('./index.html'); });
     }));
     return;
   }
