@@ -187,7 +187,7 @@ nav#tabs button.on i{transform:translateY(-1px)}
 <script>
 /* ================= أساسيات ================= */
 var APP_ID = 'qalil';
-var VER = 3;
+var VER = 4;
 var KEY = 'qalil_v1';
 var LOGO_DEFAULT = 'icon-v3-512.png';
 var state = null, storeOk = true;
@@ -705,6 +705,46 @@ function cloudToken(){
   return cloudFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token }, auth: false })
     .then(function(d){ var ns = cloudSaveAuth(d); if (!ns) throw new Error('refresh-failed'); return ns.access_token; });
 }
+function appBaseUrl(){ return location.origin + location.pathname; }
+function cloudRecover(email){
+  var q = '/auth/v1/recover?redirect_to=' + encodeURIComponent(appBaseUrl());
+  return cloudFetch(q, { method: 'POST', auth: false, body: { email: email, redirect_to: appBaseUrl() } });
+}
+function cloudSetPassword(pass){
+  return cloudFetch('/auth/v1/user', { method: 'PUT', body: { password: pass } });
+}
+function recoveryParams(){
+  var h = String(location.hash || '').replace(/^#/, '');
+  if (!h) return null;
+  var o = {};
+  h.split('&').forEach(function(kv){ var i = kv.indexOf('='); if (i > 0) o[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+  if (o.type === 'recovery' && o.access_token) return o;
+  return null;
+}
+function openReset(){
+  openSheet('باسورد جديد',
+    '<div class="card"><div class="hint" style="margin-bottom:10px">اكتب باسورد جديد للمزامنة، وهتدخل بيه على طول.</div>'
+    + '<div class="field"><label>الباسورد الجديد</label><input class="inp" type="password" id="np1" autocomplete="new-password" placeholder="٦ حروف أو أرقام على الأقل"></div>'
+    + '<div class="field"><label>اكتبه تاني</label><input class="inp" type="password" id="np2" autocomplete="new-password"></div>'
+    + '<div class="hint" id="npErr"></div></div>',
+    '<button class="btn block" data-act="save-newpass">حفظ الباسورد والدخول</button>');
+}
+function saveNewPass(){
+  var p1 = $('np1').value || '', p2 = $('np2').value || '';
+  if (p1.length < 6) { $('npErr').textContent = 'الباسورد ٦ حروف على الأقل'; return; }
+  if (p1 !== p2) { $('npErr').textContent = 'الكلمتين مش زي بعض'; return; }
+  toast('بيحفظ…');
+  cloudSetPassword(p1).then(function(){
+    try { history.replaceState(null, '', appBaseUrl()); } catch (e) {}
+    closeSheet(); render();
+    toast('تم تغيير الباسورد — جاري المزامنة');
+    return cloudSync(true).then(function(){ render(); toast('تم — البيانات بتتزامن دلوقتي'); })
+      .catch(function(){ toast('الباسورد اتغير، بس المزامنة محتاجة نت'); });
+  }).catch(function(e){
+    var msg = e && e.status === 401 ? 'اللينك انتهى — اطلب لينك جديد' : 'مش قادر أحفظ الباسورد دلوقتي';
+    if ($('npErr')) $('npErr').textContent = msg; else toast(msg);
+  });
+}
 function cloudSignIn(email, pass){
   return cloudFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: pass }, auth: false })
     .then(function(d){ var s = cloudSaveAuth(d); if (!s) throw new Error('signin-failed'); return s; });
@@ -843,6 +883,7 @@ function openCloud(){
       + '<div class="field"><label>الإيميل</label><input class="inp" id="cEmail" type="email" inputmode="email" autocomplete="username" placeholder="name@example.com"></div>'
       + '<div class="field"><label>الباسورد</label><input class="inp" id="cPass" type="password" autocomplete="current-password"></div>'
       + '<button class="btn block" data-act="cloud-signin">دخول وزامن</button>'
+      + '<button class="btn sm ghost block" style="margin-top:8px" data-act="cloud-forgot">نسيت الباسورد؟</button>'
       + '<div class="hint" style="margin-top:10px">البرنامج شغال عادي من غير مزامنة — البيانات محفوظة على الجهاز، ولما تسجل دخول بتترفع لحسابك.</div></div>';
   }
   openSheet('المزامنة', body);
@@ -916,6 +957,15 @@ document.addEventListener('click', function(e){
         toast(e && e.status === 400 ? 'الإيميل أو الباسورد غلط' : 'مش قادر أسجل دخول دلوقتي');
       });
       break;
+    case 'cloud-forgot':
+      var fe = ($('cEmail') && $('cEmail').value ? $('cEmail').value : '').trim();
+      if (!fe) { toast('اكتب الإيميل الأول'); break; }
+      toast('بيبعت لينك على الإيميل…');
+      cloudRecover(fe).then(function(){
+        toast('بعتنالك لينك على ' + fe + ' — افتحه واعمل باسورد جديد');
+      }).catch(function(){ toast('مش قادر أبعت اللينك دلوقتي — جرب تاني'); });
+      break;
+    case 'save-newpass': saveNewPass(); break;
     case 'cloud-signout':
       if (!confirm('تخرج من المزامنة؟ البيانات تفضل على الجهاز.')) break;
       cloudSetSession(null); cDel(META_KEY); cDel(LAST_KEY); closeSheet(); cloudChip(); toast('تم الخروج');
@@ -962,6 +1012,10 @@ function start(){
 }
 function boot(){
   load();
+  var rc = recoveryParams();
+  if (rc) {
+    cloudSaveAuth({ access_token: rc.access_token, refresh_token: rc.refresh_token, expires_in: num(rc.expires_in) || 3600, user: { email: '' } });
+  }
   var opened = false; try { opened = sessionStorage.getItem(SESSKEY) === '1'; } catch(e){}
   if (lockHas() && !opened){
     $('lockLogo').src = state.settings.logo || LOGO_DEFAULT;
@@ -972,6 +1026,7 @@ function boot(){
     return;
   }
   start();
+  if (rc) setTimeout(openReset, 400);
 }
 boot();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
